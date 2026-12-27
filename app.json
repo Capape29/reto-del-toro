@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "Toro 45",
+    "slug": "toro45",
+    "version": "1.0.0",
+    "platforms": [
+      "android"
+    ],
+    "orientation": "portrait",
+    "android": {
+      "package": "com.fenix.toro45",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "microphonePermission": false
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "ToroStreakWidget",
+              "label": "Toro 45",
+              "description": "Tu racha y pendientes",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "b102d55c-f5bd-452c-8c1c-b90ea9cf2399"
+      }
+    },
+    "owner": "capape"
+  }
+}

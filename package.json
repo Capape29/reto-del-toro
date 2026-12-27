@@ -1,0 +1,29 @@
+{
+  "name": "toro45",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.tsx",
+  "scripts": {
+    "start": "expo start --dev-client",
+    "android": "expo run:android",
+    "test": "node --experimental-strip-types --test tests/*.mjs"
+  },
+  "dependencies": {
+    "expo": "~54.0.38",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "expo-sqlite": "~16.0.10",
+    "expo-image-picker": "~17.0.10",
+    "expo-file-system": "~19.0.21",
+    "expo-notifications": "~0.32.16",
+    "expo-dev-client": "~6.0.20",
+    "react-native-android-widget": "0.26.1",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "react-native-safe-area-context": "~5.6.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.2",
+    "@types/react": "~19.1.10",
+    "prettier": "^3.6.0"
+  }
+}
