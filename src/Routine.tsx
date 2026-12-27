@@ -191,10 +191,6 @@ export function Routine(p: Props) {
               label="▶ Video del día"
               on={() => Linking.openURL(r.demo).catch(fail)}
             />
-            <Button
-              label="Técnica · YouTube ↗"
-              on={() => video(e.videoSearchQuery)}
-            />
           </View>
         </View>
       ))}
