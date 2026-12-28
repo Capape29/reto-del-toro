@@ -1,4 +1,8 @@
-import { FlexWidget, TextWidget } from "react-native-android-widget";
+import {
+  FlexWidget,
+  ImageWidget,
+  TextWidget,
+} from "react-native-android-widget";
 import type { Model } from "../db/challengeRepo";
 export function ToroStreakWidget({
   data: d,
@@ -20,6 +24,12 @@ export function ToroStreakWidget({
         flexDirection: "column",
       }}
     >
+      <ImageWidget
+        image={require("../../assets/toro45.png")}
+        imageWidth={32}
+        imageHeight={32}
+        radius={8}
+      />
       <TextWidget
         text={"TORO 45   /   RACHA " + (d?.streak_count ?? 0)}
         style={{ fontSize: 13, color: "#D3FA62" }}

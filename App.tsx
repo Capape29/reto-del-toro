@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   StatusBar,
+  Image,
   ScrollView,
   Text,
   View,
@@ -19,6 +20,7 @@ import { Setup, Settings } from "./src/Settings";
 import { Calendar } from "./src/Calendar";
 import { Routine } from "./src/Routine";
 const tabs = ["Hoy", "Rutina", "Calendario", "Ajustes"];
+const logo = require("./assets/toro45.png");
 function Today({ m, update, go }: Props & { go: (i: number) => void }) {
   const { widget: w, day, locked, marks } = m;
   const list = checks(day);
@@ -147,7 +149,7 @@ function Today({ m, update, go }: Props & { go: (i: number) => void }) {
             day +
             "   ·   " +
             m.photos.filter((p) => p.milestone === "DAY_" + day).length +
-            " / 3   →"
+            " / 3"
           }
           on={() => go(2)}
         />
@@ -270,9 +272,18 @@ function Session({
       <SafeAreaView style={{ flex: 1, backgroundColor: "#101312" }}>
         <StatusBar barStyle="light-content" />
         <View style={[s.row, { padding: 19, justifyContent: "space-between" }]}>
-          <Text style={[s.title, { fontSize: 21, fontStyle: "italic" }]}>
-            TORO <Text style={{ color: lime }}>45</Text>
-          </Text>
+          <View style={s.row}>
+            {m && (
+              <Image
+                source={logo}
+                resizeMethod="resize"
+                style={{ width: 40, height: 40, borderRadius: 12 }}
+              />
+            )}
+            <Text style={[s.title, { fontSize: 21, fontStyle: "italic" }]}>
+              TORO <Text style={{ color: lime }}>45</Text>
+            </Text>
+          </View>
           <Text style={s.tag}>{m ? "DÍA " + m.day : "MANUAL 2.0"}</Text>
         </View>
         {testing && (
@@ -301,6 +312,17 @@ function Session({
         >
           {!m ? (
             <>
+              <Image
+                source={logo}
+                accessibilityLabel="Toro 45"
+                resizeMethod="resize"
+                style={{
+                  width: 178,
+                  height: 178,
+                  borderRadius: 28,
+                  alignSelf: "center",
+                }}
+              />
               <Text style={[s.title, { fontSize: 42 }]}>
                 45 días de disciplina
               </Text>

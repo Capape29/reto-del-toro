@@ -3,18 +3,24 @@
     "name": "Toro 45",
     "slug": "toro45",
     "version": "1.0.0",
-    "platforms": [
-      "android"
-    ],
+    "platforms": ["android"],
     "orientation": "portrait",
+    "icon": "./assets/toro45.png",
     "android": {
       "package": "com.fenix.toro45",
       "allowBackup": false,
-      "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
-      ]
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#101312",
+          "image": "./assets/toro45.png",
+          "imageWidth": 180,
+          "resizeMode": "contain"
+        }
+      ],
       "expo-sqlite",
       "expo-notifications",
       [
