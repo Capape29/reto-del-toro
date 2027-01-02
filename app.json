@@ -2,11 +2,12 @@
   "expo": {
     "name": "Toro 45",
     "slug": "toro45",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "platforms": ["android"],
     "orientation": "portrait",
     "icon": "./assets/toro45.png",
     "android": {
+      "versionCode": 2,
       "package": "com.fenix.toro45",
       "allowBackup": false,
       "blockedPermissions": ["android.permission.RECORD_AUDIO"]

@@ -44,13 +44,8 @@ export function routine(day: number, mode: Mode, level: Level) {
   const rounds = circuit
     ? { BEGINNER: 2, INTERMEDIATE: 3, ADVANCED: 4 }[level]
     : { BEGINNER: 3, INTERMEDIATE: 4, ADVANCED: 4 }[level];
-  const rest = circuit
-    ? [15, 20, 60, 90]
-    : i === 6
-      ? [75, 90]
-      : paired && b === 2
-        ? [60]
-        : [60, 75];
+  const rest = circuit ? [20, 90] : i === 6 ? [75, 90] : [75];
+  if (!house && b === 2 && i === 2) rest.unshift(10);
   return {
     title: house ? home[i] : i === 5 && b > 0 ? "Espalda + bíceps" : gym[i],
     page: [80, 85, 90, 101, 106, 111][index] + Math.floor(i / 2),

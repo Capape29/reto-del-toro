@@ -39,15 +39,22 @@ function Timer({
   }, [end]);
   if (left)
     return (
-      <View style={[s.card, { backgroundColor: lime, alignItems: "center" }]}>
-        <Text style={[s.tag, { color: "#202817" }]}>{title}</Text>
+      <View
+        style={[
+          s.card,
+          { backgroundColor: lime, alignItems: "center" },
+          rest && { flexDirection: "row", padding: 10, gap: 6 },
+        ]}
+      >
+        {!rest && <Text style={[s.tag, { color: "#202817" }]}>{title}</Text>}
         <Text
           adjustsFontSizeToFit
           numberOfLines={1}
           style={{
             fontVariant: ["tabular-nums"],
             fontWeight: "900",
-            fontSize: rest ? 88 : 60,
+            fontSize: rest ? 44 : 60,
+            flex: rest ? 1 : undefined,
             color: "#111711",
           }}
         >
@@ -69,7 +76,21 @@ function Timer({
       </View>
     );
   return (
-    <View style={rest ? s.card : { gap: 6 }}>
+    <View
+      style={
+        rest
+          ? [
+              s.card,
+              s.row,
+              {
+                flexWrap: "wrap",
+                justifyContent: "space-between",
+                padding: 10,
+              },
+            ]
+          : { gap: 6 }
+      }
+    >
       {rest && <Text style={s.tag}>DESCANSO</Text>}
       <View style={[s.row, { flexWrap: "wrap" }]}>
         {seconds.map((duration) => (
@@ -87,6 +108,14 @@ function Timer({
           />
         ))}
       </View>
+    </View>
+  );
+}
+export function RestBar({ m }: Pick<Props, "m">) {
+  const { rest } = routine(m.day, m.state.mode, m.state.level);
+  return (
+    <View style={{ paddingHorizontal: 17, paddingBottom: 10 }}>
+      <Timer rest title="Descanso" seconds={rest} />
     </View>
   );
 }
@@ -154,9 +183,9 @@ export function Routine(p: Props) {
           </Text>
           <Text style={s.muted}>
             {r.circuit
-              ? "Descansa 15–20 s entre ejercicios y 60–90 s entre rondas."
+              ? "Descansa 20 s entre ejercicios y 90 s entre rondas."
               : "Descansa " +
-                r.rest.join("–") +
+                r.rest.filter((n) => n !== 10).join("–") +
                 " s entre " +
                 (r.paired ? "biseries." : "series.")}
           </Text>
@@ -167,13 +196,6 @@ export function Routine(p: Props) {
               acortas el recorrido o no llegas al objetivo.
             </Text>
           )}
-          <Timer
-            rest
-            title="Descanso"
-            seconds={
-              r.finish && !r.circuit && r.cycle === 3 ? [10, ...r.rest] : r.rest
-            }
-          />
         </>
       )}
       {r.exercises.map((e, i) => (

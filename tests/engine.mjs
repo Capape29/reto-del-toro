@@ -103,12 +103,12 @@ test("Tablas del manual · 270 combinaciones de día, nivel y modalidad", () => 
         assert.deepEqual(
           r.rest,
           !gym || slot === 3
-            ? [15, 20, 60, 90]
+            ? [20, 90]
             : slot === 6
               ? [75, 90]
-              : b === 2 && [4, 5].includes(slot)
-                ? [60]
-                : [60, 75],
+              : b === 2 && slot === 2
+                ? [10, 75]
+                : [75],
         );
       }
     }

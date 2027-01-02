@@ -26,18 +26,94 @@ globalThis.openDatabaseSync = () => {
 };
 registerHooks({
   resolve(spec, ctx, next) {
+    if (
+      ["expo-file-system", "expo-document-picker", "expo-sharing"].includes(
+        spec,
+      )
+    )
+      return {
+        shortCircuit: true,
+        url: new URL("./support/backupFiles.mjs", import.meta.url).href,
+      };
     if (spec === "expo-sqlite")
       return {
         shortCircuit: true,
         url: "data:text/javascript,export const openDatabaseSync=globalThis.openDatabaseSync",
       };
     return next(
-      spec.startsWith(".") && !spec.endsWith(".ts") ? spec + ".ts" : spec,
+      spec.startsWith(".") && !/\.(ts|mjs)$/.test(spec) ? spec + ".ts" : spec,
       ctx,
     );
   },
 });
 const repo = await import("../src/db/challengeRepo.ts");
+test("Archivo .toro45 · ciclo completo, cancelación, corrupción y reversión SQL", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2027, 0, 1, 12) });
+  const { files } = await import("./support/backupFiles.mjs");
+  const { exportBackup, importBackup } =
+    await import("../src/storage/backup.ts");
+  repo.reset();
+  try {
+    repo.configure("GYM", "ADVANCED");
+    const image = Buffer.alloc(600001, 137);
+    files.set("doc/one.jpg", image);
+    repo.photo({
+      milestone: "DAY_1",
+      angle: "FRONT",
+      local_uri: "doc/one.jpg",
+    });
+    repo.exercise(1, {
+      exercise_id: "GYM-Extensión",
+      sets_done: 2,
+      reps_done: 10,
+      weight_kg: 3.5,
+    });
+    repo.preferences({
+      ...repo.read().reminders,
+      enabled: 1,
+      reading_time: "21:15",
+    });
+    for (const [key] of checks(1)) repo.toggle(1, key);
+    repo.stamp(1);
+    t.mock.timers.tick(86400000);
+    repo.toggle(2, "daily_reading");
+    await exportBackup();
+    const copy = Buffer.from(files.get("copy"));
+    repo.reset();
+    files.delete("doc/one.jpg");
+    repo.configure("HOME", "BEGINNER");
+    const original = repo.read();
+    assert.equal(await importBackup(async () => false), false);
+    files.set("copy", copy.subarray(0, copy.length - 1));
+    await assert.rejects(importBackup(async () => true));
+    files.set("copy", Buffer.from(copy));
+    files.get("copy")[copy.length - 1] ^= 1;
+    await assert.rejects(importBackup(async () => true));
+    assert.deepEqual(repo.read(), original);
+    files.set("copy", copy);
+    await importBackup(async (data) => {
+      const duplicate = {
+        ...data,
+        workouts: [...data.workouts, ...data.workouts],
+      };
+      assert.throws(() => repo.real.restore(duplicate, ["doc/photo.jpg"]));
+      assert.deepEqual(repo.read(), original);
+      return true;
+    });
+    const restored = repo.read();
+    assert.equal(restored.day, 2);
+    assert.equal(restored.marks.daily_reading, true);
+    assert.equal(restored.history.length, 1);
+    assert.equal(restored.reminders.reading_time, "21:15");
+    assert.equal(restored.state.mode, "GYM");
+    assert.equal(repo.real.snapshot().workouts[0].exercise_id, "GYM-Extensión");
+    assert.deepEqual(files.get(restored.photos[0].local_uri), image);
+    assert.equal(files.has("cache/picked"), false);
+  } finally {
+    repo.reset();
+    files.clear();
+  }
+});
 test("AMRAP · vueltas persistentes, corrección y consulta al cerrar el día", () => {
   const sim = repo.repository(true);
   sim.reset();

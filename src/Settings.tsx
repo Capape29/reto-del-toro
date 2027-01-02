@@ -5,6 +5,86 @@ import { modes, levels, type Mode, type Level } from "./data/rules";
 import { repository, type Model } from "./db/challengeRepo";
 import { schedule, times, cancel } from "./notifications/schedulers";
 import { Button, s, fail, lime, type Props } from "./ui";
+import { exportBackup, importBackup } from "./storage/backup";
+export function BackupPanel({
+  existing,
+  onRestored,
+}: {
+  existing: boolean;
+  onRestored: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  async function run(restore: boolean) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (!restore) {
+        await exportBackup();
+        return;
+      }
+      const done = await importBackup(
+        (data) =>
+          new Promise((resolve) => {
+            Alert.alert(
+              "¿Restaurar esta copia?",
+              "Día " +
+                data.state.current_day +
+                " de 45 · " +
+                data.photos.length +
+                " fotos · " +
+                modes[data.state.mode] +
+                (existing
+                  ? "\nSe reemplazarán los registros, las fotos y los ajustes del reto real. Esta acción no se puede deshacer."
+                  : ""),
+              [
+                {
+                  text: "Cancelar",
+                  style: "cancel",
+                  onPress: () => resolve(false),
+                },
+                {
+                  text: "Restaurar",
+                  style: existing ? "destructive" : "default",
+                  onPress: () => resolve(true),
+                },
+              ],
+              { cancelable: false },
+            );
+          }),
+      );
+      if (done) onRestored();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={s.card}>
+      <Text style={s.tag}>COPIA DE SEGURIDAD</Text>
+      {existing && (
+        <>
+          <Text style={s.muted}>
+            Incluye progreso, entrenamientos, recordatorios y fotos del reto
+            real. El archivo no está cifrado. Elige un destino privado fuera de
+            la app y comprueba que se guardó.
+          </Text>
+          <Button
+            disabled={busy}
+            label="Exportar copia"
+            on={() => run(false)}
+          />
+        </>
+      )}
+      <Button
+        disabled={busy}
+        label="Restaurar archivo .toro45"
+        on={() => run(true)}
+      />
+      {busy && <Text style={s.muted}>Procesando copia…</Text>}
+    </View>
+  );
+}
 export function Setup({
   m,
   update,
@@ -50,7 +130,8 @@ export function Settings({
   m,
   update,
   switchMode,
-}: Props & { switchMode: () => void }) {
+  onRestored,
+}: Props & { switchMode: () => void; onRestored: () => void }) {
   const [r, set] = useState(m.reminders);
   async function save() {
     if (
@@ -119,6 +200,7 @@ export function Settings({
       <Setup m={m} update={update} />
       {!m.testing && (
         <>
+          <BackupPanel existing onRestored={onRestored} />
           <View style={s.card}>
             <View style={s.row}>
               <Text style={[s.body, { flex: 1 }]}>Recordatorios locales</Text>

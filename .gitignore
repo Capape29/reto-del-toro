@@ -3,6 +3,7 @@ node_modules/
 android/
 dist/
 *.apk
+*.toro45
 *.jks
 .env*
 DOC-20261026-WA0016.pdf

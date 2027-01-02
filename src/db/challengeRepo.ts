@@ -13,12 +13,14 @@ import {
   type Marks,
 } from "../domain/challengeEngine";
 type State = {
+  started_at: string;
   mode: Mode;
   level: Level;
   current_day: number;
   completed_at: string | null;
 };
 type Log = {
+  day_number: number;
   is_stamped: number;
   date_completed: string | null;
   rules_json: string;
@@ -31,6 +33,118 @@ export type Exercise = {
   weight_kg: number | null;
   reps_done: number | null;
 };
+export type Snapshot = {
+  state: State;
+  logs: Log[];
+  workouts: (Exercise & { day_number: number; created_at: string })[];
+  reminders: Reminders;
+  photos: (Omit<Photo, "local_uri"> & {
+    created_at: string;
+    size: number;
+    checksum: string;
+    extension: string;
+  })[];
+};
+export function validateSnapshot(data: Snapshot) {
+  const invalid = () => {
+    throw Error("La copia está dañada o no es compatible con Toro 45.");
+  };
+  const { state, logs, workouts, reminders: r, photos } = data;
+  const day = state.current_day;
+  const date = (s: string) =>
+    typeof s === "string" && Number.isFinite(Date.parse(s));
+  if (
+    !Number.isInteger(day) ||
+    day < 1 ||
+    day > 45 ||
+    !["HOME", "GYM"].includes(state.mode) ||
+    !["BEGINNER", "INTERMEDIATE", "ADVANCED"].includes(state.level) ||
+    !date(state.started_at) ||
+    !Array.isArray(logs) ||
+    logs.length !== day ||
+    !Array.isArray(workouts) ||
+    !Array.isArray(photos) ||
+    photos.length > 6
+  )
+    invalid();
+  let last = "";
+  logs.forEach((row, i) => {
+    if (
+      row.day_number !== i + 1 ||
+      ![0, 1].includes(row.is_stamped) ||
+      typeof row.notes !== "string"
+    )
+      invalid();
+    const marks: Marks = {};
+    for (const json of [row.rules_json, row.weekly_tasks_json]) {
+      const entries = JSON.parse(json);
+      if (!entries || typeof entries !== "object" || Array.isArray(entries))
+        invalid();
+      for (const [key, value] of Object.entries(entries)) {
+        if (
+          typeof value !== "boolean" ||
+          !checks(i + 1).some(([id]) => id === key)
+        )
+          throw Error("Lista de tareas inválida.");
+        marks[key] = value;
+      }
+    }
+    const d = row.date_completed;
+    if (row.is_stamped) {
+      if (
+        !d ||
+        !date(d) ||
+        new Date(d).toISOString().slice(0, 10) !== d ||
+        d <= last ||
+        pending(i + 1, marks)
+      )
+        return invalid();
+      last = d;
+    } else if (i + 1 !== day || d !== null) invalid();
+  });
+  if (
+    day === 45 && logs[44].is_stamped
+      ? !state.completed_at || !date(state.completed_at)
+      : state.completed_at !== null
+  )
+    invalid();
+  if (
+    ![0, 1].includes(r.enabled) ||
+    ![
+      r.workout_time,
+      r.reading_time,
+      r.morning_goals_time,
+      r.night_goals_time,
+    ].every((v) => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v))
+  )
+    invalid();
+  for (const w of workouts) {
+    if (
+      !Number.isInteger(w.day_number) ||
+      w.day_number < 1 ||
+      w.day_number > day ||
+      typeof w.exercise_id !== "string" ||
+      !date(w.created_at) ||
+      ![w.sets_done, w.weight_kg, w.reps_done].every(
+        (n) => n === null || (Number.isFinite(n) && n >= 0),
+      )
+    )
+      invalid();
+  }
+  for (const p of photos) {
+    if (
+      !(p.milestone === "DAY_1" || (day === 45 && p.milestone === "DAY_45")) ||
+      !["FRONT", "SIDE", "BACK"].includes(p.angle) ||
+      !date(p.created_at) ||
+      !Number.isSafeInteger(p.size) ||
+      p.size <= 0 ||
+      !/^[a-f0-9]{32}$/i.test(p.checksum) ||
+      typeof p.extension !== "string" ||
+      !/^\.[a-z0-9]{1,10}$/i.test(p.extension)
+    )
+      invalid();
+  }
+}
 export type Photo = {
   milestone: "DAY_1" | "DAY_45";
   angle: "FRONT" | "SIDE" | "BACK";
@@ -246,6 +360,70 @@ function createRepo(testing: boolean) {
       r.enabled,
     );
   }
+  function snapshot() {
+    const m = read();
+    if (testing || !m) throw Error("No hay un reto real para exportar.");
+    return {
+      state: m.state,
+      reminders: m.reminders,
+      logs: db.getAllSync<Log>("SELECT * FROM day_logs ORDER BY day_number"),
+      workouts: db.getAllSync<Snapshot["workouts"][number]>(
+        "SELECT * FROM workout_logs ORDER BY id",
+      ),
+      photos: db.getAllSync<Photo & { created_at: string }>(
+        "SELECT * FROM progress_photos ORDER BY id",
+      ),
+    };
+  }
+  function restore(data: Snapshot, uris: string[]) {
+    if (testing || uris.length !== data.photos.length)
+      throw Error("No se puede restaurar esta copia.");
+    validateSnapshot(data);
+    db.withTransactionSync(() => {
+      db.execSync(
+        "DELETE FROM challenge_state; DELETE FROM day_logs; DELETE FROM workout_logs; DELETE FROM progress_photos;",
+      );
+      const s = data.state;
+      db.runSync(
+        "INSERT INTO challenge_state VALUES(1,?,?,?,?,?)",
+        s.mode,
+        s.level,
+        s.current_day,
+        s.started_at,
+        s.completed_at,
+      );
+      for (const l of data.logs)
+        db.runSync(
+          "INSERT INTO day_logs VALUES(?,?,?,?,?,?)",
+          l.day_number,
+          l.date_completed,
+          l.is_stamped,
+          l.rules_json,
+          l.weekly_tasks_json,
+          l.notes,
+        );
+      for (const w of data.workouts)
+        db.runSync(
+          "INSERT INTO workout_logs(day_number,exercise_id,sets_done,weight_kg,reps_done,created_at) VALUES(?,?,?,?,?,?)",
+          w.day_number,
+          w.exercise_id,
+          w.sets_done,
+          w.weight_kg,
+          w.reps_done,
+          w.created_at,
+        );
+      data.photos.forEach((p, i) =>
+        db.runSync(
+          "INSERT INTO progress_photos(milestone,angle,local_uri,created_at) VALUES(?,?,?,?)",
+          p.milestone,
+          p.angle,
+          uris[i],
+          p.created_at,
+        ),
+      );
+      preferences(data.reminders);
+    });
+  }
   function reset() {
     db.withTransactionSync(() =>
       db.execSync(
@@ -254,6 +432,8 @@ function createRepo(testing: boolean) {
     );
   }
   return {
+    snapshot,
+    restore,
     read,
     configure,
     toggle,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   StatusBar,
   Image,
@@ -16,9 +16,9 @@ import { warmup, type Mode, type Level } from "./src/data/rules";
 import { sync } from "./src/storage/widgetSync";
 import { schedule } from "./src/notifications/schedulers";
 import { Button, s, lime, fail, video, type Props } from "./src/ui";
-import { Setup, Settings } from "./src/Settings";
+import { Setup, Settings, BackupPanel } from "./src/Settings";
 import { Calendar } from "./src/Calendar";
-import { Routine } from "./src/Routine";
+import { Routine, RestBar } from "./src/Routine";
 const tabs = ["Hoy", "Rutina", "Calendario", "Ajustes"];
 const logo = require("./assets/toro45.png");
 function Today({ m, update, go }: Props & { go: (i: number) => void }) {
@@ -229,6 +229,23 @@ function Session({
   const [tab, go] = useState(0);
   const today = m?.today;
   const completed = m?.state.completed_at;
+  const restored = useRef(false);
+  function onRestored() {
+    const model = read()!;
+    restored.current = completed !== model.state.completed_at;
+    set(model);
+    go(0);
+    schedule(model.reminders, model.state.completed_at)
+      .then(() =>
+        Alert.alert("Copia restaurada", "Tu progreso está disponible en Hoy."),
+      )
+      .catch(() =>
+        Alert.alert(
+          "Progreso restaurado",
+          "Revisa los permisos y vuelve a guardar los recordatorios en Ajustes.",
+        ),
+      );
+  }
   useEffect(() => {
     if (testing) return;
     function refresh() {
@@ -253,6 +270,10 @@ function Session({
     if (!testing) sync(m).catch(console.warn);
   }, [m, testing]);
   useEffect(() => {
+    if (restored.current) {
+      restored.current = false;
+      return;
+    }
     if (!testing && completed && m?.reminders.enabled)
       schedule(m.reminders, completed).catch(fail);
   }, [completed]);
@@ -301,6 +322,7 @@ function Session({
             <Button label="Salir" on={() => switchMode("HOME", "BEGINNER")} />
           </View>
         )}
+        {tab === 1 && m && <RestBar key={m.day} m={m} />}
         <ScrollView
           key={tab + "-" + m?.day + "-" + (testing && m?.locked)}
           contentContainerStyle={{
@@ -331,6 +353,9 @@ function Session({
                 retoma el día que dejaste.
               </Text>
               <Setup m={null} update={update} />
+              {!testing && (
+                <BackupPanel existing={false} onRestored={onRestored} />
+              )}
             </>
           ) : tab === 0 ? (
             <Today m={m} update={update} go={go} />
@@ -340,6 +365,7 @@ function Session({
             <Calendar m={m} update={update} />
           ) : (
             <Settings
+              onRestored={onRestored}
               m={m}
               update={update}
               switchMode={() => switchMode(m.state.mode, m.state.level)}
